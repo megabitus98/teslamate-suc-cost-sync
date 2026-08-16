@@ -13,6 +13,7 @@ class Config:
     suc_api_key: str | None
     car_id: int | None
     poll_interval_s: int
+    stale_after_s: float
     suc_min_interval_s: float
     site_match_radius_km: float
     energy_source: str
@@ -35,12 +36,16 @@ def load_config() -> Config:
     if energy not in ("used", "added"):
         raise SystemExit("ENERGY_SOURCE must be 'used' or 'added'")
     car = os.getenv("CAR_ID")
+    poll_interval_s = int(os.getenv("POLL_INTERVAL_SECONDS", "300"))
     return Config(
         teslamate_dsn=dsn,
         suc_base_url=os.getenv("SUC_API_BASE_URL", "https://suc.nitu.it").rstrip("/"),
         suc_api_key=os.getenv("SUC_API_KEY") or None,
         car_id=int(car) if car else None,
-        poll_interval_s=int(os.getenv("POLL_INTERVAL_SECONDS", "300")),
+        poll_interval_s=poll_interval_s,
+        # /health goes 503 after this long with no successful pass. Four passes
+        # of slack so a single upstream hiccup doesn't trip a liveness restart.
+        stale_after_s=float(os.getenv("UNHEALTHY_AFTER_SECONDS", poll_interval_s * 4)),
         # SUC API allows 60 req/min per IP; 1.1s keeps a bulk backfill under it.
         suc_min_interval_s=float(os.getenv("SUC_MIN_REQUEST_INTERVAL_S", "1.1")),
         site_match_radius_km=float(os.getenv("SITE_MATCH_RADIUS_KM", "0.5")),

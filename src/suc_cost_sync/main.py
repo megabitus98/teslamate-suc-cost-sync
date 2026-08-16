@@ -16,18 +16,27 @@ from .suc_client import SucClient
 log = logging.getLogger(__name__)
 
 
-def _start_health_server(port: int = 8080) -> None:
+def _start_health_server(state, stale_after_s: float, port: int = 8080) -> HTTPServer:
+    """Unhealthy once no pass has succeeded for stale_after_s. A probe that is
+    green whatever happens is worse than no probe: home-cost-sync ran 491
+    consecutive failed passes behind a 200 OK on 2026-08-15 and nothing
+    noticed until the charge costs came out wrong."""
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self):
-            self.send_response(200)
+            stale_s = time.monotonic() - state["last_ok"]
+            ok = stale_s < stale_after_s
+            body = b"ok" if ok else f"no successful pass for {stale_s:.0f}s".encode()
+            self.send_response(200 if ok else 503)
+            self.send_header("Content-Length", str(len(body)))
             self.end_headers()
-            self.wfile.write(b"ok")
+            self.wfile.write(body)
 
         def log_message(self, *args):
             pass
 
-    threading.Thread(target=HTTPServer(("0.0.0.0", port), Handler).serve_forever,
-                     daemon=True).start()
+    server = HTTPServer(("0.0.0.0", port), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    return server
 
 
 def _connect(dsn):
@@ -82,7 +91,8 @@ def run_pass(cfg, conn, suc, fx, floor) -> dict:
 def main() -> None:
     cfg = load_config()
     logging.basicConfig(level=cfg.log_level, format="%(asctime)s %(levelname)s %(name)s %(message)s")
-    _start_health_server()
+    state = {"last_ok": time.monotonic()}
+    _start_health_server(state, cfg.stale_after_s)
 
     startup = datetime.now(timezone.utc).replace(microsecond=0)
     floor = cfg.backfill_since if cfg.backfill_on_start else startup.isoformat(sep=" ")
@@ -98,6 +108,7 @@ def main() -> None:
             try:
                 conn = _healthy_conn(conn, cfg.teslamate_dsn)
                 run_pass(cfg, conn, suc, fx, floor)
+                state["last_ok"] = time.monotonic()
             except Exception:
                 log.exception("poll pass failed; retrying next interval")
             time.sleep(cfg.poll_interval_s)

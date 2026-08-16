@@ -6,6 +6,16 @@ versioning follows [SemVer](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.6] - 2026-08-16
+
+### Changed
+- `/health` now returns **503** once no pass has succeeded for
+  `UNHEALTHY_AFTER_SECONDS` (default: 4 poll intervals = 20 min), instead of
+  always returning 200. An unconditional 200 hid home-cost-sync's ~17h stall
+  behind a green healthcheck; with a liveness probe wired to it a wedged
+  service now restarts itself, and the window is wide enough that one failed
+  upstream poll can't trip it.
+
 ## [0.1.5] - 2026-08-16
 
 ### Fixed
@@ -63,7 +73,8 @@ versioning follows [SemVer](https://semver.org/).
 - Docker image, docker-compose, and Kubernetes deploy manifest.
 - CI (pytest) and Docker release pipelines publishing to GHCR.
 
-[Unreleased]: https://github.com/megabitus98/teslamate-suc-cost-sync/compare/v0.1.5...HEAD
+[Unreleased]: https://github.com/megabitus98/teslamate-suc-cost-sync/compare/v0.1.6...HEAD
+[0.1.6]: https://github.com/megabitus98/teslamate-suc-cost-sync/compare/v0.1.5...v0.1.6
 [0.1.5]: https://github.com/megabitus98/teslamate-suc-cost-sync/compare/v0.1.4...v0.1.5
 [0.1.4]: https://github.com/megabitus98/teslamate-suc-cost-sync/compare/v0.1.3...v0.1.4
 [0.1.3]: https://github.com/megabitus98/teslamate-suc-cost-sync/compare/v0.1.2...v0.1.3

@@ -62,6 +62,7 @@ that charge, retried on the next poll.
 | `SUC_API_KEY` | (none) | Optional; core path is public. |
 | `CAR_ID` | (all) | Optional car filter. |
 | `POLL_INTERVAL_SECONDS` | `300` | Poll cadence. |
+| `UNHEALTHY_AFTER_SECONDS` | 4 × poll interval | `/health` returns 503 after this long with no successful pass. |
 | `SITE_MATCH_RADIUS_KM` | `0.5` | Max distance to treat a charge as a SUC site. |
 | `ENERGY_SOURCE` | `used` | `used` (`charge_energy_used`) or `added` (`charge_energy_added`). |
 | `TARGET_CURRENCY` | `RON` | Currency all costs are normalized to (match TeslaMate's display currency). |
