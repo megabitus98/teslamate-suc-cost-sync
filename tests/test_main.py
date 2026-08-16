@@ -49,6 +49,24 @@ def test_connect_sets_autocommit(monkeypatch):
     assert fake.autocommit is True
 
 
+def test_connect_disables_prepared_statements(monkeypatch):
+    # a TeslaMate migration that retypes a queried column poisons cached plans
+    # ("cached plan must not change result type"), and the connection stays
+    # alive so _healthy_conn never replaces it -> every pass fails until a
+    # manual restart (home-cost-sync, 2026-08-15)
+    fake = FakeConn()
+    captured = {}
+
+    def fake_connect(*args, **kwargs):
+        captured.update(kwargs)
+        return fake
+
+    monkeypatch.setattr(main.psycopg, "connect", fake_connect)
+    monkeypatch.setattr(main.db, "ensure_table", lambda c: None)
+    main._connect("dsn")
+    assert captured["prepare_threshold"] is None
+
+
 def test_reconnects_when_rollback_fails(monkeypatch):
     # the old crash: connection dropped mid-pass, rollback() throws -> reconnect instead
     fresh = _patch_connect(monkeypatch)

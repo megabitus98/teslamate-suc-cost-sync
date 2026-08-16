@@ -35,11 +35,17 @@ def _connect(dsn):
     keepalives stop postgres from dropping the connection while a long backfill
     sits idle between SUC API calls."""
     conn = psycopg.connect(dsn, keepalives=1, keepalives_idle=30,
-                           keepalives_interval=10, keepalives_count=5)
+                           keepalives_interval=10, keepalives_count=5,
+                           prepare_threshold=None)
     # Autocommit so each write_correction/mark_skip conn.transaction() is a real
     # BEGIN/COMMIT. Without it the SELECT in fetch_candidates opens an implicit
     # transaction that never commits, the per-charge transaction() degrades to a
     # savepoint, and nothing is ever persisted.
+    # prepare_threshold=None: a TeslaMate migration that changes a queried
+    # column's type makes postgres reject every reuse of an already-prepared
+    # plan ('cached plan must not change result type'), and the connection stays
+    # alive so _healthy_conn never replaces it — the service then fails every
+    # pass until restarted by hand (home-cost-sync, 2026-08-15).
     conn.autocommit = True
     db.ensure_table(conn)
     return conn
