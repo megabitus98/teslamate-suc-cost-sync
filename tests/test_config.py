@@ -15,6 +15,7 @@ def test_defaults(monkeypatch):
     assert cfg.target_currency == "RON"
     assert cfg.refresh_geofence_rate is True
     assert cfg.respect_manual_edits is True
+    assert cfg.suc_free is False
     assert cfg.backfill_on_start is True
     assert cfg.dry_run is False and cfg.force is False
     assert cfg.car_id is None and cfg.suc_api_key is None
@@ -27,12 +28,14 @@ def test_overrides(monkeypatch):
     monkeypatch.setenv("TARGET_CURRENCY", "eur")
     monkeypatch.setenv("DRY_RUN", "true")
     monkeypatch.setenv("REFRESH_GEOFENCE_RATE", "false")
+    monkeypatch.setenv("SUC_FREE", "true")
     cfg = load_config()
     assert cfg.car_id == 2
     assert cfg.energy_source == "added"
     assert cfg.target_currency == "EUR"
     assert cfg.dry_run is True
     assert cfg.refresh_geofence_rate is False
+    assert cfg.suc_free is True
 
 
 def test_missing_dsn_exits(monkeypatch):

@@ -21,6 +21,7 @@ class Config:
     fx_base_url: str
     refresh_geofence_rate: bool
     respect_manual_edits: bool
+    suc_free: bool
     backfill_on_start: bool
     backfill_since: str | None
     dry_run: bool
@@ -54,6 +55,7 @@ def load_config() -> Config:
         fx_base_url=os.getenv("FX_API_BASE_URL", "https://api.frankfurter.dev").rstrip("/"),
         refresh_geofence_rate=_bool("REFRESH_GEOFENCE_RATE", True),
         respect_manual_edits=_bool("RESPECT_MANUAL_EDITS", True),
+        suc_free=_bool("SUC_FREE", False),
         backfill_on_start=_bool("BACKFILL_ON_START", True),
         backfill_since=os.getenv("BACKFILL_SINCE") or None,
         dry_run=_bool("DRY_RUN", False),

@@ -69,6 +69,7 @@ that charge, retried on the next poll.
 | `FX_API_BASE_URL` | `https://api.frankfurter.dev` | Frankfurter v2 FX API base. |
 | `REFRESH_GEOFENCE_RATE` | `true` | Refresh matched geofence's flat rate to current peak (converted). |
 | `RESPECT_MANUAL_EDITS` | `true` | Skip charges whose cost was changed externally. |
+| `SUC_FREE` | `false` | Write cost 0 for new Supercharger charges (free Supercharging); the log table keeps the list price. Charges already in the log are not touched. |
 | `BACKFILL_ON_START` | `true` | Backfill past charges on startup (else only new charges). |
 | `BACKFILL_SINCE` | (none) | Optional earliest date for backfill (`YYYY-MM-DD`). |
 | `DRY_RUN` | `false` | Log intended changes, write nothing. |

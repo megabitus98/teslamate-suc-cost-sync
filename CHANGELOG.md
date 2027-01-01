@@ -6,6 +6,19 @@ versioning follows [SemVer](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.2.0] - 2027-01-01
+
+### Added
+- `SUC_FREE` (default `false`): write cost 0 for new Supercharger charges while
+  Supercharging is free. `suc_cost_sync_log.cost_local` still holds the list
+  price. Charges that were already corrected keep their cost.
+
+### Fixed
+- Only charges on a Tesla DC charger (`charges.fast_charger_present` and
+  `fast_charger_brand = 'Tesla'`) are priced. Before, every charge within
+  `SITE_MATCH_RADIUS_KM` of a site got the Supercharger price, also on another
+  operator's charger or a Tesla AC post next to it.
+
 ## [0.1.6] - 2026-08-16
 
 ### Changed

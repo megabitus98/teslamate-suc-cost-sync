@@ -19,8 +19,8 @@ CREATE TABLE IF NOT EXISTS suc_cost_sync_log (
     congestion_flagged boolean NOT NULL DEFAULT false,
     updated_at         timestamptz NOT NULL DEFAULT now()
 );
--- Charges determined to be not near any Supercharger (position is immutable, so
--- this is permanent). Lets us skip them without re-querying the SUC API forever.
+-- Charges determined to be not at a Supercharger (position and charger are
+-- immutable, so this is permanent). Lets us skip them without re-querying the SUC API forever.
 CREATE TABLE IF NOT EXISTS suc_cost_sync_skip (
     charging_process_id bigint PRIMARY KEY
         REFERENCES charging_processes(id) ON DELETE CASCADE,
@@ -39,6 +39,8 @@ SELECT cp.id,
        cp.geofence_id,
        p.latitude,
        p.longitude,
+       (SELECT bool_or(c.fast_charger_present AND c.fast_charger_brand = 'Tesla')
+          FROM charges c WHERE c.charging_process_id = cp.id) AS is_suc,
        (l.charging_process_id IS NOT NULL) AS logged,
        l.cost_target AS logged_cost
 FROM charging_processes cp
@@ -103,7 +105,7 @@ def write_correction(conn: psycopg.Connection, corr, energy_source: str) -> None
 
 
 def mark_skip(conn: psycopg.Connection, charge_id: int, reason: str) -> None:
-    """Permanently mark a charge as not-applicable (not near a Supercharger),
+    """Permanently mark a charge as not-applicable (not at a Supercharger),
     so future passes don't re-query the SUC API for it."""
     with conn.transaction(), conn.cursor() as cur:
         cur.execute(

@@ -1,5 +1,5 @@
 import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 from decimal import Decimal
 from zoneinfo import ZoneInfo
@@ -65,6 +65,13 @@ def process_charge(cfg, conn, suc, fx, row) -> str:
                               cfg.respect_manual_edits, cfg.force):
             return "skip:idempotent"
 
+        # Other operators and AC posts stand within the match radius of some
+        # sites, so being near one is not enough: the car must report a Tesla DC
+        # charger.
+        if not row["is_suc"]:
+            _mark(cfg, conn, row["id"], "not-tesla-dc")
+            return "skip:not-tesla-dc"
+
         lat, lng = row["latitude"], row["longitude"]
         if lat is None or lng is None:
             _mark(cfg, conn, row["id"], "no-position")
@@ -118,6 +125,8 @@ def process_charge(cfg, conn, suc, fx, row) -> str:
             fx_factor=factor, fx_date=fx_date, location_guid=guid,
             congestion_flagged=_congestion_flagged(current),
         )
+        if cfg.suc_free:       # the log row keeps the list price in cost_local
+            corr = replace(corr, cost_target=Decimal("0.00"))
 
         old = f"{row['cost']:.2f}" if row["cost"] is not None else "unset"
         change = "%s -> %s %s (TOU rate %.4f %s/kWh, fx %.4f)" % (

@@ -1,8 +1,12 @@
+from contextlib import nullcontext
+from dataclasses import replace
 from datetime import datetime, timezone
 from decimal import Decimal
 
 import httpx
+import pytest
 
+from suc_cost_sync import db
 from suc_cost_sync.config import Config
 from suc_cost_sync.fx import FxCache
 from suc_cost_sync.suc_client import SucClient
@@ -99,14 +103,14 @@ def _cfg():
         poll_interval_s=300, stale_after_s=1200.0, suc_min_interval_s=0.0,
         site_match_radius_km=0.5, energy_source="used",
         target_currency="RON", fx_base_url="https://fx", refresh_geofence_rate=True,
-        respect_manual_edits=True, backfill_on_start=True, backfill_since=None,
+        respect_manual_edits=True, suc_free=False, backfill_on_start=True, backfill_since=None,
         dry_run=True, force=False, log_level="INFO")
 
 
 def _row(start_utc):
     return {"id": 1, "start_date": start_utc, "charge_energy_used": 10.0,
             "charge_energy_added": 9.0, "cost": None, "car_id": 1, "geofence_id": None,
-            "latitude": 44.441, "longitude": 26.154, "logged": False, "logged_cost": None}
+            "latitude": 44.441, "longitude": 26.154, "is_suc": True, "logged": False, "logged_cost": None}
 
 
 def _fx():
@@ -126,3 +130,33 @@ def test_charge_after_snapshot_is_priced():
     suc = _suc([SNAP_2026_04])
     result = process_charge(_cfg(), None, suc, _fx(), _row(datetime(2026, 5, 1, 12, tzinfo=timezone.utc)))
     assert result == "dry-run"
+
+
+# --- charger brand and free Supercharging ---
+
+class FakeConn:
+    def transaction(self):
+        return nullcontext()
+
+
+@pytest.mark.parametrize("is_suc", [False, None])
+def test_other_charger_near_a_site_is_not_priced(monkeypatch, is_suc):
+    # Kaufland and Eldrive chargers 160 m from a Supercharger got its price
+    marked, written = [], []
+    monkeypatch.setattr(db, "mark_skip", lambda conn, cid, reason: marked.append((cid, reason)))
+    monkeypatch.setattr(db, "write_correction", lambda *a: written.append(a))
+    row = dict(_row(datetime(2026, 5, 1, 12, tzinfo=timezone.utc)), is_suc=is_suc)
+    cfg = replace(_cfg(), dry_run=False)
+    assert process_charge(cfg, FakeConn(), _suc([SNAP_2026_04]), _fx(), row) == "skip:not-tesla-dc"
+    assert marked == [(1, "not-tesla-dc")] and written == []
+
+
+@pytest.mark.parametrize("free, cost", [(False, Decimal("22.20")), (True, Decimal("0.00"))])
+def test_suc_free_writes_zero_and_logs_list_price(monkeypatch, free, cost):
+    written = []
+    monkeypatch.setattr(db, "write_correction", lambda conn, corr, src: written.append(corr))
+    cfg = replace(_cfg(), dry_run=False, suc_free=free)
+    row = _row(datetime(2026, 5, 1, 12, tzinfo=timezone.utc))
+    assert process_charge(cfg, FakeConn(), _suc([SNAP_2026_04]), _fx(), row) == "written"
+    assert written[0].cost_target == cost
+    assert written[0].cost_local == 22.2
